@@ -3,7 +3,7 @@
 A website that turns a video into subtitles. You can edit them, copy them, or save them as an SRT file for YouTube and
 video editing software.
 
-![Demo: add a video, choose its language, watch the subtitles on it, then save an SRT file or copy the text](demo.gif)
+![Demo: add a video, choose its language, correct the subtitles, watch them on the video and save an SRT file](demo.webp)
 
 It uses [TinyASR](https://github.com/dkaraush/tinyasr), an open speech-to-text model, and covers 13 languages: Assamese,
 Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu and Urdu.
