@@ -1,0 +1,47 @@
+import type { Subtitle } from "./api";
+
+const LINE = 42; // characters that fit comfortably on one line
+
+/** 3725.5 becomes 01:02:05,500 */
+export function srtTime(seconds: number): string {
+  const ms = Math.round(seconds * 1000);
+  const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  const clock = [ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60].map(two).join(":");
+  return `${clock},${String(ms % 1000).padStart(3, "0")}`;
+}
+
+/** 65.2 becomes 1:05 */
+export function shortTime(seconds: number): string {
+  const s = Math.floor(seconds);
+  const rest = `${String(Math.floor(s / 60) % 60).padStart(s < 3600 ? 1 : 2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  return s < 3600 ? rest : `${Math.floor(s / 3600)}:${rest}`;
+}
+
+/** Breaks a long subtitle into two lines of about the same length. */
+export function twoLines(text: string): string {
+  if (text.length <= LINE) return text;
+  let best = -1;
+  for (let i = text.indexOf(" "); i >= 0; i = text.indexOf(" ", i + 1)) {
+    if (best < 0 || Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2)) best = i;
+  }
+  return best < 0 ? text : `${text.slice(0, best)}\n${text.slice(best + 1)}`;
+}
+
+export function toSrt(subtitles: Subtitle[]): string {
+  return subtitles
+    .map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${twoLines(s.text)}\n`)
+    .join("\n");
+}
+
+export function toText(subtitles: Subtitle[]): string {
+  return subtitles.map((s) => s.text).join("\n");
+}
+
+export function saveFile(name: string, content: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

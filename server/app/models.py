@@ -41,11 +41,17 @@ class ModelInfo(BaseModel):
     problem: str | None = None  # why the model cannot be used now; None when it is ready
 
 
+class LanguageDescription(Language):
+    file: str
+
+
 class ModelDescription(ModelInfo):
     """The whole model.toml."""
 
     adapter: str
     files: list[ModelFile]
+    languages: list[LanguageDescription]
+    folder: Path = Path()
 
 
 def _problem(model: ModelDescription, folder: Path) -> str | None:
@@ -72,6 +78,7 @@ def find_models(root: Path) -> list[ModelDescription]:
         except ValueError as e:
             log.error("Skipping %s: %s", path, e)
             continue
+        model.folder = path.parent
         model.problem = _problem(model, path.parent)
         found.append(model)
     return found

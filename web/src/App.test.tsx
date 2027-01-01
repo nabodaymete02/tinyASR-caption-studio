@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import type { Model } from "./api";
+import * as api from "./api";
+import * as srt from "./srt";
 
-const model: Model = {
+const model: api.Model = {
   id: "tinyasr",
   name: "TinyASR",
   description: "Fast and light.",
@@ -12,36 +13,83 @@ const model: Model = {
   languages: [{ code: "hi", name: "Hindi", native: "हिन्दी", error_rate: 10.4, rtl: false }],
   problem: null,
 };
+const video = new File(["x"], "my lecture.mp4", { type: "video/mp4" });
 
-const answer = (models: Model[]) => Promise.resolve(Response.json(models));
+let send: (event: api.JobEvent) => void;
+
+beforeEach(() => {
+  localStorage.clear();
+  URL.createObjectURL = () => "blob:x";
+  URL.revokeObjectURL = () => {};
+  vi.spyOn(api, "getModels").mockResolvedValue([model]);
+  vi.spyOn(api, "createJob").mockResolvedValue("job1");
+  vi.spyOn(api, "deleteJob").mockReturnValue();
+  vi.spyOn(api, "followJob").mockImplementation((_, onEvent) => {
+    send = onEvent;
+    return () => {};
+  });
+});
 
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-test("shows a model that is ready, with its languages", async () => {
-  vi.stubGlobal("fetch", () => answer([model]));
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+async function start() {
   render(<App />);
-  expect(await screen.findByText("Ready")).toBeTruthy();
-  expect(screen.getByText("हिन्दी")).toBeTruthy();
+  fireEvent.click(await screen.findByLabelText(/Hindi/));
+  fireEvent.change(screen.getByLabelText(/Drop a video/), { target: { files: [video] } });
+  fireEvent.click(button("Create subtitles"));
+  await vi.waitFor(() => expect(api.followJob).toHaveBeenCalled());
+}
+
+test("needs a file and a language before it starts", async () => {
+  render(<App />);
+  await screen.findByText("TinyASR");
+  expect(button("Create subtitles").disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText(/Hindi/));
+  expect(button("Create subtitles").disabled).toBe(true);
 });
 
-test("says why a model is not ready", async () => {
-  vi.stubGlobal("fetch", () => answer([{ ...model, problem: "Model files are missing" }]));
-  render(<App />);
-  expect(await screen.findByText("Model files are missing")).toBeTruthy();
-  expect(screen.getByText("Not ready")).toBeTruthy();
+test("shows subtitles as they come, then saves them", async () => {
+  const save = vi.spyOn(srt, "saveFile").mockReturnValue();
+  await start();
+  send({ type: "subtitle", start: 1, end: 2, text: "नमस्ते" });
+  expect(await screen.findByText("नमस्ते")).toBeTruthy();
+  expect(button("Save SRT").disabled).toBe(true);
+  send({ type: "done" });
+  expect(await screen.findByText("Your subtitles are ready")).toBeTruthy();
+  fireEvent.click(button("Save SRT"));
+  expect(save).toHaveBeenCalledWith("my lecture.srt", expect.stringContaining("नमस्ते"));
+});
+
+test("shows what went wrong and can try again", async () => {
+  await start();
+  send({ type: "error", message: "This video has no sound." });
+  expect(await screen.findByText("This video has no sound.")).toBeTruthy();
+  fireEvent.click(button("Try again"));
+  await vi.waitFor(() => expect(api.createJob).toHaveBeenCalledTimes(2));
+});
+
+test("cancelling deletes the job and goes back", async () => {
+  await start();
+  fireEvent.click(button("Cancel"));
+  expect(api.deleteJob).toHaveBeenCalledWith("job1");
+  expect(await screen.findByText("Create subtitles")).toBeTruthy();
+});
+
+test("says so when no speech was found", async () => {
+  await start();
+  send({ type: "done" });
+  expect(await screen.findByText("No speech was found")).toBeTruthy();
 });
 
 test("can try again when the server does not answer", async () => {
-  const fetch = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError())
-    .mockReturnValue(answer([model]));
-  vi.stubGlobal("fetch", fetch);
+  vi.mocked(api.getModels).mockRejectedValueOnce(new TypeError());
   render(<App />);
   await screen.findByRole("alert");
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findByText("Ready")).toBeTruthy();
+  fireEvent.click(button("Try again"));
+  expect(await screen.findByText("TinyASR")).toBeTruthy();
 });

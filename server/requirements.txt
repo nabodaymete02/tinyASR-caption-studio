@@ -8,6 +8,8 @@ anyio==4.17.0
     # via
     #   fastapi
     #   starlette
+av==19.2.0
+    # via subtitle-studio-server (pyproject.toml)
 click==8.5.1
     # via uvicorn
 fastapi==0.170.9
@@ -16,6 +18,8 @@ h11==0.16.0
     # via uvicorn
 idna==3.22
     # via anyio
+numpy==2.6.0
+    # via subtitle-studio-server (pyproject.toml)
 opentelemetry-api==1.46.2
     # via fastapi
 pydantic==2.14.4

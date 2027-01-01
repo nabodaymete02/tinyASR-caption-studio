@@ -8,23 +8,19 @@ Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, T
 
 ## State of the project
 
-This is the first commit: the project is set up, but it **cannot make subtitles yet**.
-
 **Working now**
 
-- [x] Website with a start page that shows the speech model and its languages
-- [x] Server that finds the model and checks that it is ready
-- [x] Model download, with a check that each file is complete
+- [x] Upload a video or audio file, choose its language, and get subtitles one by one as they are made
+- [x] Play the video with the subtitles on it
+- [x] Copy the text, or save an SRT file
 - [x] Automatic tests, on your computer and on GitHub
 
 **Coming next**
 
-- [ ] Upload a video and get its subtitles
 - [ ] Edit the words and timings beside the video
-- [ ] Copy the text, or save it as SRT, VTT or plain text
 - [ ] Put the website online
 
-There is no database. Uploaded videos will be processed and then deleted.
+There is no database. Each video is deleted from the server as soon as its subtitles are ready.
 
 ## Set up
 
@@ -63,7 +59,7 @@ cd web
 npm run dev
 ```
 
-Open http://localhost:5173. TinyASR should show as **Ready**. Press `Ctrl + C` in each window to stop.
+Open http://localhost:5173, drop in a video and press **Create subtitles**. Press `Ctrl + C` in each window to stop.
 
 **On Mac or Linux**, use `python3` in place of `py -3`, `server/.venv/bin/python` in place of `server\.venv\Scripts\python`,
 and `/` in place of `\`.
@@ -81,6 +77,13 @@ npm run check
 npm test
 ```
 
+## Limits
+
+The server accepts files up to 2 GB and 2 hours, and makes subtitles for one video at a time. To change a limit, set an
+environment variable named in `server/app/settings.py`.
+
+Subtitles can have wrong words. Check names and numbers before you publish them.
+
 ## Folders
 
 | Folder | What is in it |
@@ -92,5 +95,5 @@ npm test
 
 ## Licences
 
-TinyASR and its models are under the Apache License 2.0, and Silero VAD is under the MIT License. This project does not have
-its own licence yet.
+TinyASR and its models are under the Apache License 2.0, and Silero VAD is under the MIT License. This project is under the MIT
+License; see [LICENSE](LICENSE).
