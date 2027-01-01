@@ -1,18 +1,25 @@
 import { useEffect, useState } from "react";
 import type { Task } from "./App";
-import { createJob, deleteJob, followJob, type Subtitle } from "./api";
+import { createJob, deleteJob, followJob } from "./api";
+import type { Line } from "./lines";
 
 export type Job = {
   step: "uploading" | "waiting" | "working" | "done" | "failed";
   percent: number;
-  subtitles: Subtitle[];
+  subtitles: Line[];
   error: string;
 };
 
 const START: Job = { step: "uploading", percent: 0, subtitles: [], error: "" };
 
-/** Sends the task to the server and follows it. Leaving the screen cancels it. */
-export function useJob(task: Task, attempt: number): Job {
+/**
+ * Sends the task to the server and follows it. Leaving the screen cancels it.
+ * The function it returns changes the subtitles; ones that arrive later are still added at the end.
+ */
+export function useJob(
+  task: Task,
+  attempt: number,
+): [Job, (edit: (lines: Line[]) => Line[]) => void] {
   const [job, setJob] = useState(START);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt runs the same task again
@@ -33,7 +40,10 @@ export function useJob(task: Task, attempt: number): Job {
           else if (event.type === "error") fail(event.message);
           else {
             const { start, end, text } = event;
-            setJob((old) => ({ ...old, subtitles: [...old.subtitles, { start, end, text }] }));
+            setJob((old) => {
+              const line = { id: old.subtitles.length, start, end, text };
+              return { ...old, subtitles: [...old.subtitles, line] };
+            });
           }
         });
         leave = () => {
@@ -47,5 +57,7 @@ export function useJob(task: Task, attempt: number): Job {
     return () => leave();
   }, [task, attempt]);
 
-  return job;
+  const edit = (change: (lines: Line[]) => Line[]) =>
+    setJob((old) => ({ ...old, subtitles: change(old.subtitles) }));
+  return [job, edit];
 }

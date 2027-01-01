@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { shortTime, srtTime, toSrt, toText, twoLines } from "./srt";
+import { exactTime, shortTime, srtTime, toSrt, toText, twoLines } from "./srt";
 
 test("writes times as SRT needs them", () => {
   expect(srtTime(0)).toBe("00:00:00,000");
@@ -11,6 +11,8 @@ test("writes short times for the list", () => {
   expect(shortTime(5.9)).toBe("0:05");
   expect(shortTime(65.2)).toBe("1:05");
   expect(shortTime(3725)).toBe("1:02:05");
+  expect(exactTime(65.25)).toBe("1:05.3");
+  expect(exactTime(59.97)).toBe("1:00.0");
 });
 
 test("breaks only long subtitles, near the middle", () => {

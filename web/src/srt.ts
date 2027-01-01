@@ -17,6 +17,12 @@ export function shortTime(seconds: number): string {
   return s < 3600 ? rest : `${Math.floor(s / 3600)}:${rest}`;
 }
 
+/** 65.25 becomes 1:05.3 */
+export function exactTime(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  return `${shortTime(Math.floor(tenths / 10))}.${tenths % 10}`;
+}
+
 /** Breaks a long subtitle into two lines of about the same length. */
 export function twoLines(text: string): string {
   if (text.length <= LINE) return text;

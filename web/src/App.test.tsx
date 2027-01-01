@@ -132,3 +132,29 @@ test("corrects a subtitle with the on-screen keyboard", async () => {
   fireEvent.click(button("New video"));
   expect(ask).toHaveBeenCalledTimes(1);
 });
+
+test("changes the times of a subtitle, splits it and joins it", async () => {
+  const save = vi.spyOn(srt, "saveFile").mockReturnValue();
+  await start();
+  send({ type: "subtitle", start: 1, end: 3, text: "एक दो" });
+  send({ type: "subtitle", start: 3, end: 5, text: "तीन" });
+  await screen.findByText("तीन");
+  fireEvent.click(button("Edit subtitle at 0:01"));
+  expect(screen.queryByText("Join with next")).toBeNull();
+  send({ type: "done" });
+  await screen.findByText("Your subtitles are ready");
+
+  fireEvent.click(button("Start later"));
+  fireEvent.click(button("End earlier"));
+  expect(screen.getByLabelText("Start time").textContent).toBe("0:01.1");
+  expect(screen.getByLabelText("End time").textContent).toBe("0:02.9");
+  fireEvent.click(button("Split at cursor"));
+  expect(screen.getAllByRole("textbox")).toHaveLength(3);
+  fireEvent.click(button("Join with next"));
+  fireEvent.click(button("Join with next"));
+  fireEvent.click(button("Save SRT"));
+  expect(save).toHaveBeenCalledWith(
+    "my lecture.srt",
+    "1\n00:00:01,100 --> 00:00:05,000\nएक दो तीन\n",
+  );
+});

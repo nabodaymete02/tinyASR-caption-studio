@@ -1,19 +1,24 @@
-import { type KeyboardEvent, useEffect, useRef } from "react";
-import type { Subtitle } from "./api";
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { LineTools } from "./LineTools";
+import type { Line } from "./lines";
 import { shortTime } from "./srt";
 import { card, quietText } from "./ui";
 
 export function SubtitleList(props: {
-  subtitles: Subtitle[];
+  subtitles: Line[];
   current: number;
   language: string;
   editing: boolean;
   onEditing: (editing: boolean) => void;
-  onPick: (subtitle: Subtitle, play?: boolean) => void;
-  onCorrect: (index: number, text: string) => void;
+  onPick: (seconds: number, play?: boolean) => void;
+  onChange: (how: (lines: Line[]) => Line[]) => void;
+  video: RefObject<HTMLVideoElement | null>;
+  /** Times can be changed once every subtitle has arrived. */
+  canRetime: boolean;
 }) {
-  const { subtitles, current, language, editing, onEditing, onPick, onCorrect } = props;
+  const { subtitles, current, language, editing, onEditing, onPick, onChange, video } = props;
   const list = useRef<HTMLOListElement>(null);
+  const [chosen, setChosen] = useState(0);
 
   // Keeps the subtitle being spoken in view, without moving the rest of the page or the line being edited.
   useEffect(() => {
@@ -60,38 +65,58 @@ export function SubtitleList(props: {
       <ol ref={list} className="max-h-[70dvh] overflow-y-auto p-2">
         {subtitles.map((subtitle, i) =>
           editing ? (
-            <li key={subtitle.start} className="flex items-start gap-2 p-1">
+            <li key={subtitle.id} className="flex items-start gap-2 p-1">
               <button
                 type="button"
                 // Keeps the cursor in the text.
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onPick(subtitle, true)}
+                onClick={() => onPick(subtitle.start, true)}
                 aria-label={`Play from ${shortTime(subtitle.start)}`}
                 className={`w-16 shrink-0 cursor-pointer rounded-lg py-2 text-sm leading-7 tabular-nums transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-slate-800 ${quietText}`}
               >
                 {shortTime(subtitle.start)}
               </button>
-              <textarea
-                value={subtitle.text}
-                onChange={(e) => onCorrect(i, e.target.value.replace(/\n/g, " "))}
-                onKeyDown={(e) => moveOnEnter(e, i)}
-                onFocus={() => i !== current && onPick(subtitle)}
-                aria-label={`Subtitle at ${shortTime(subtitle.start)}`}
-                lang={language}
-                dir="auto"
-                rows={2}
-                className={`field-sizing-content min-h-11 grow resize-none rounded-xl border px-3 py-2 leading-7 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 ${
-                  i === current
-                    ? "border-indigo-300 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950"
-                    : "border-slate-200 dark:border-slate-700"
-                }`}
-              />
+              <div className="grow">
+                <textarea
+                  value={subtitle.text}
+                  onChange={(e) => {
+                    const text = e.target.value.replace(/\n/g, " ");
+                    onChange((lines) => lines.map((l, n) => (n === i ? { ...l, text } : l)));
+                  }}
+                  onKeyDown={(e) => moveOnEnter(e, i)}
+                  onFocus={() => {
+                    setChosen(i);
+                    if (i !== current) onPick(subtitle.start);
+                  }}
+                  aria-label={`Subtitle at ${shortTime(subtitle.start)}`}
+                  lang={language}
+                  dir="auto"
+                  rows={2}
+                  className={`field-sizing-content block min-h-11 w-full resize-none rounded-xl border px-3 py-2 leading-7 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 ${
+                    i === current
+                      ? "border-indigo-300 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950"
+                      : "border-slate-200 dark:border-slate-700"
+                  }`}
+                />
+                {i === chosen && props.canRetime && (
+                  <LineTools
+                    lines={subtitles}
+                    index={i}
+                    onChange={(lines) => onChange(() => lines)}
+                    onShow={onPick}
+                    video={() => video.current}
+                    cursor={() =>
+                      list.current?.querySelectorAll("textarea")[i]?.selectionStart ?? 0
+                    }
+                  />
+                )}
+              </div>
             </li>
           ) : (
-            <li key={subtitle.start} className="flex items-start gap-1">
+            <li key={subtitle.id} className="flex items-start gap-1">
               <button
                 type="button"
-                onClick={() => onPick(subtitle)}
+                onClick={() => onPick(subtitle.start)}
                 aria-current={i === current || undefined}
                 className="flex grow cursor-pointer gap-4 rounded-xl p-3 text-left transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 aria-current:bg-indigo-50 dark:hover:bg-slate-800 dark:aria-current:bg-indigo-950"
               >

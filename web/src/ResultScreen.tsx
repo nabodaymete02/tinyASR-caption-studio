@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Task } from "./App";
-import type { Subtitle } from "./api";
 import { Keyboard } from "./Keyboard";
+import type { Line } from "./lines";
 import { SubtitleList } from "./SubtitleList";
 import { saveFile, toSrt, toText, twoLines } from "./srt";
 import { card, primaryButton, quietButton, quietText } from "./ui";
@@ -9,7 +9,7 @@ import { type Job, useJob } from "./useJob";
 
 const STEPS: Record<Job["step"], string> = {
   uploading: "Sending the video",
-  waiting: "Waiting for other videos to finish",
+  waiting: "Waiting to start",
   working: "Listening and writing subtitles",
   done: "Your subtitles are ready",
   failed: "The subtitles could not be finished",
@@ -17,13 +17,9 @@ const STEPS: Record<Job["step"], string> = {
 
 export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => void }) {
   const [attempt, setAttempt] = useState(0);
-  const job = useJob(task, attempt);
-  const { step, percent, error } = job;
-  // The user's corrections, by the subtitle's place in the list. New subtitles are only added at the end.
-  const [corrections, setCorrections] = useState<Record<number, string>>({});
+  const [{ step, percent, subtitles, error }, edit] = useJob(task, attempt);
   const [saved, setSaved] = useState(true);
   const [editing, setEditing] = useState(false);
-  const subtitles = job.subtitles.map((s, i) => ({ ...s, text: corrections[i] ?? s.text }));
   const [copied, setCopied] = useState(false);
   const [time, setTime] = useState(0);
   const player = useRef<HTMLVideoElement>(null);
@@ -38,15 +34,15 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const correct = (i: number, text: string) => {
-    setCorrections((old) => ({ ...old, [i]: text }));
+  const change = (how: (lines: Line[]) => Line[]) => {
+    edit(how);
     setSaved(false);
   };
 
-  const jump = (subtitle: Subtitle, play = false) => {
-    setTime(subtitle.start);
+  const jump = (seconds: number, play = false) => {
+    setTime(seconds);
     if (!player.current) return;
-    player.current.currentTime = subtitle.start;
+    player.current.currentTime = seconds;
     if (play) player.current.play().catch(() => {});
   };
 
@@ -56,19 +52,18 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
   };
 
   const leave = () => {
-    if (saved || window.confirm("Your corrections are not saved as an SRT file. Leave anyway?")) {
+    if (saved || window.confirm("Your changes are not saved as an SRT file. Leave anyway?")) {
       onLeave();
     }
   };
 
   const tryAgain = () => {
-    setCorrections({});
     setSaved(true);
     setEditing(false);
     setAttempt(attempt + 1);
   };
 
-  // The browser asks before a refresh or a closed tab throws corrections away.
+  // The browser asks before a refresh or a closed tab throws changes away.
   useEffect(() => {
     if (saved) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -110,7 +105,7 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
         )}
         {ready && (
           <p className={`mt-1 ${quietText}`}>
-            Some words may be wrong. Press a pencil to correct them, and check names and numbers.
+            Some words may be wrong. Press a pencil to correct them or change their timing.
           </p>
         )}
         {step === "done" && subtitles.length === 0 && (
@@ -146,7 +141,9 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
             editing={editing}
             onEditing={setEditing}
             onPick={jump}
-            onCorrect={correct}
+            onChange={change}
+            video={player}
+            canRetime={!active}
           />
         )}
       </div>
