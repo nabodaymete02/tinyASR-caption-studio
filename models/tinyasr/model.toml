@@ -1,0 +1,133 @@
+# Describes one model. The server reads every models/<folder>/model.toml when it starts.
+id = "tinyasr"
+name = "TinyASR"
+description = "Fast and light. Runs on an ordinary laptop."
+adapter = "tinyasr"  # which engine in server/app runs it
+license = "Apache-2.0"
+homepage = "https://github.com/dkaraush/tinyasr"
+
+# scripts/download_models.py fetches these once, from a fixed TinyASR version on GitHub.
+download_url = "https://raw.githubusercontent.com/dkaraush/tinyasr/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/models"
+
+[[files]]
+name = "bn.tzf.gz"
+bytes = 35834382
+sha256 = "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791"
+
+[[files]]
+name = "en-ru-uk.tzf.gz"
+bytes = 33400935
+sha256 = "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"
+
+[[files]]
+name = "gu-bn-pa-si-or-as.tzf.gz"
+bytes = 38290793
+sha256 = "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d"
+
+[[files]]
+name = "hi-mr-ur.tzf.gz"
+bytes = 31845599
+sha256 = "5f537351717b1770462a9d5b5c073e02a8f861b7610afcf517f7b7127cff3840"
+
+[[files]]
+name = "silero_vad.onnx.gz"
+bytes = 1936861
+sha256 = "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+
+[[files]]
+name = "ta-te-kn-ml.tzf.gz"
+bytes = 38749394
+sha256 = "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853"
+
+# error_rate: TinyASR's published word error rate in percent, on read speech (FLEURS).
+[[languages]]
+code = "as"
+name = "Assamese"
+native = "অসমীয়া"
+file = "gu-bn-pa-si-or-as.tzf.gz"
+error_rate = 19.5
+
+[[languages]]
+code = "bn"
+name = "Bengali"
+native = "বাংলা"
+file = "bn.tzf.gz"
+error_rate = 14.4
+
+[[languages]]
+code = "en"
+name = "English"
+native = "English"
+file = "en-ru-uk.tzf.gz"
+error_rate = 7.8
+
+[[languages]]
+code = "gu"
+name = "Gujarati"
+native = "ગુજરાતી"
+file = "gu-bn-pa-si-or-as.tzf.gz"
+error_rate = 17.6
+
+[[languages]]
+code = "hi"
+name = "Hindi"
+native = "हिन्दी"
+file = "hi-mr-ur.tzf.gz"
+error_rate = 10.4
+
+[[languages]]
+code = "kn"
+name = "Kannada"
+native = "ಕನ್ನಡ"
+file = "ta-te-kn-ml.tzf.gz"
+error_rate = 19.0
+
+[[languages]]
+code = "ml"
+name = "Malayalam"
+native = "മലയാളം"
+file = "ta-te-kn-ml.tzf.gz"
+error_rate = 18.7
+
+[[languages]]
+code = "mr"
+name = "Marathi"
+native = "मराठी"
+file = "hi-mr-ur.tzf.gz"
+error_rate = 18.2
+
+[[languages]]
+code = "or"
+name = "Odia"
+native = "ଓଡ଼ିଆ"
+file = "gu-bn-pa-si-or-as.tzf.gz"
+error_rate = 19.7
+
+[[languages]]
+code = "pa"
+name = "Punjabi"
+native = "ਪੰਜਾਬੀ"
+file = "gu-bn-pa-si-or-as.tzf.gz"
+error_rate = 16.6
+
+[[languages]]
+code = "ta"
+name = "Tamil"
+native = "தமிழ்"
+file = "ta-te-kn-ml.tzf.gz"
+error_rate = 25.0
+
+[[languages]]
+code = "te"
+name = "Telugu"
+native = "తెలుగు"
+file = "ta-te-kn-ml.tzf.gz"
+error_rate = 21.2
+
+[[languages]]
+code = "ur"
+name = "Urdu"
+native = "اردو"
+file = "hi-mr-ur.tzf.gz"
+error_rate = 13.1
+rtl = true

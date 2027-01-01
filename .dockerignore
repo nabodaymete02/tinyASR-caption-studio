@@ -1,0 +1,12 @@
+.git
+.github
+docs
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+web/dist
+models/*/files
+server/native/windows-x64
+server/native/macos-*

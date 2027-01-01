@@ -1,0 +1,25 @@
+# Model files: downloaded by scripts/download_models.py, too large for git
+/models/*/files/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Website
+node_modules/
+/web/dist/
+
+# Never commit secrets
+.env
+.env.*
+
+# Personal notes
+/docs/
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

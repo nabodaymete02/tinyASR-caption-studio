@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+@theme {
+  /* Indian scripts first come from the system: Nirmala UI on Windows, Noto elsewhere. */
+  --font-sans: "Inter", "Segoe UI", system-ui, "Nirmala UI", "Noto Sans", sans-serif;
+}
