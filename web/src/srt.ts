@@ -27,14 +27,21 @@ export function twoLines(text: string): string {
   return best < 0 ? text : `${text.slice(0, best)}\n${text.slice(best + 1)}`;
 }
 
+/** A subtitle whose text was cleared is left out. */
+const withText = (subtitles: Subtitle[]) => subtitles.filter((s) => s.text.trim());
+
 export function toSrt(subtitles: Subtitle[]): string {
-  return subtitles
-    .map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${twoLines(s.text)}\n`)
+  return withText(subtitles)
+    .map(
+      (s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${twoLines(s.text.trim())}\n`,
+    )
     .join("\n");
 }
 
 export function toText(subtitles: Subtitle[]): string {
-  return subtitles.map((s) => s.text).join("\n");
+  return withText(subtitles)
+    .map((s) => s.text.trim())
+    .join("\n");
 }
 
 export function saveFile(name: string, content: string): void {

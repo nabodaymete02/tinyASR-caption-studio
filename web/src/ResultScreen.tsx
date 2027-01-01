@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Task } from "./App";
 import type { Subtitle } from "./api";
-import { saveFile, shortTime, toSrt, toText, twoLines } from "./srt";
+import { Keyboard } from "./Keyboard";
+import { SubtitleList } from "./SubtitleList";
+import { saveFile, toSrt, toText, twoLines } from "./srt";
 import { card, primaryButton, quietButton, quietText } from "./ui";
 import { type Job, useJob } from "./useJob";
 
@@ -15,7 +17,13 @@ const STEPS: Record<Job["step"], string> = {
 
 export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => void }) {
   const [attempt, setAttempt] = useState(0);
-  const { step, percent, subtitles, error } = useJob(task, attempt);
+  const job = useJob(task, attempt);
+  const { step, percent, error } = job;
+  // The user's corrections, by the subtitle's place in the list. New subtitles are only added at the end.
+  const [corrections, setCorrections] = useState<Record<number, string>>({});
+  const [saved, setSaved] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const subtitles = job.subtitles.map((s, i) => ({ ...s, text: corrections[i] ?? s.text }));
   const [copied, setCopied] = useState(false);
   const [time, setTime] = useState(0);
   const player = useRef<HTMLVideoElement>(null);
@@ -30,10 +38,43 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const jump = (subtitle: Subtitle) => {
-    setTime(subtitle.start);
-    if (player.current) player.current.currentTime = subtitle.start;
+  const correct = (i: number, text: string) => {
+    setCorrections((old) => ({ ...old, [i]: text }));
+    setSaved(false);
   };
+
+  const jump = (subtitle: Subtitle, play = false) => {
+    setTime(subtitle.start);
+    if (!player.current) return;
+    player.current.currentTime = subtitle.start;
+    if (play) player.current.play().catch(() => {});
+  };
+
+  const save = () => {
+    saveFile(`${task.file.name.replace(/\.[^.]+$/, "")}.srt`, toSrt(subtitles));
+    setSaved(true);
+  };
+
+  const leave = () => {
+    if (saved || window.confirm("Your corrections are not saved as an SRT file. Leave anyway?")) {
+      onLeave();
+    }
+  };
+
+  const tryAgain = () => {
+    setCorrections({});
+    setSaved(true);
+    setEditing(false);
+    setAttempt(attempt + 1);
+  };
+
+  // The browser asks before a refresh or a closed tab throws corrections away.
+  useEffect(() => {
+    if (saved) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [saved]);
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-8">
@@ -44,20 +85,13 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
             {task.language.name}, {task.model.name}
           </p>
         </div>
-        <button type="button" className={quietButton} onClick={onLeave}>
+        <button type="button" className={quietButton} onClick={leave}>
           {active ? "Cancel" : "New video"}
         </button>
         <button type="button" className={quietButton} disabled={!ready} onClick={copy}>
           {copied ? "Copied" : "Copy text"}
         </button>
-        <button
-          type="button"
-          className={primaryButton}
-          disabled={!ready}
-          onClick={() =>
-            saveFile(`${task.file.name.replace(/\.[^.]+$/, "")}.srt`, toSrt(subtitles))
-          }
-        >
+        <button type="button" className={primaryButton} disabled={!ready} onClick={save}>
           Save SRT
         </button>
       </div>
@@ -69,18 +103,14 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
         {step === "failed" && (
           <div role="alert">
             <p className="mt-1">{error}</p>
-            <button
-              type="button"
-              className={`mt-3 ${primaryButton}`}
-              onClick={() => setAttempt(attempt + 1)}
-            >
+            <button type="button" className={`mt-3 ${primaryButton}`} onClick={tryAgain}>
               Try again
             </button>
           </div>
         )}
         {ready && (
           <p className={`mt-1 ${quietText}`}>
-            Some words may be wrong. Check names and numbers before you publish.
+            Some words may be wrong. Press a pencil to correct them, and check names and numbers.
           </p>
         )}
         {step === "done" && subtitles.length === 0 && (
@@ -97,19 +127,28 @@ export function ResultScreen({ task, onLeave }: { task: Task; onLeave: () => voi
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-        <Player
-          file={task.file}
-          player={player}
-          onTime={setTime}
-          subtitle={subtitles[current]?.text}
-          language={task.language.code}
-        />
-        <SubtitleList
-          subtitles={subtitles}
-          current={current}
-          language={task.language.code}
-          onPick={jump}
-        />
+        <div className="grid gap-4 lg:sticky lg:top-6">
+          <Player
+            file={task.file}
+            player={player}
+            onTime={setTime}
+            subtitle={subtitles[current]?.text}
+            language={task.language.code}
+            small={editing}
+          />
+          {editing && <Keyboard language={task.language} />}
+        </div>
+        {(active || subtitles.length > 0) && (
+          <SubtitleList
+            subtitles={subtitles}
+            current={current}
+            language={task.language.code}
+            editing={editing}
+            onEditing={setEditing}
+            onPick={jump}
+            onCorrect={correct}
+          />
+        )}
       </div>
     </main>
   );
@@ -121,8 +160,10 @@ function Player(props: {
   onTime: (seconds: number) => void;
   subtitle?: string;
   language: string;
+  /** Leaves room for the keyboard. */
+  small: boolean;
 }) {
-  const { file, player, onTime, subtitle, language } = props;
+  const { file, player, onTime, subtitle, language, small } = props;
   const [broken, setBroken] = useState(false);
 
   // The video plays straight from the user's computer.
@@ -133,14 +174,14 @@ function Player(props: {
   }, [file, player]);
 
   return (
-    <div className="lg:sticky lg:top-6">
+    <div>
       <div className="relative overflow-hidden rounded-2xl bg-black">
         {/* biome-ignore lint/a11y/useMediaCaption: the subtitles are drawn over the video below */}
         <video
           ref={player}
           controls
           playsInline
-          className="aspect-video w-full"
+          className={small ? "h-[36dvh] w-full" : "aspect-video w-full"}
           onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
           onSeeked={(e) => onTime(e.currentTarget.currentTime)}
           onError={() => setBroken(true)}
@@ -163,48 +204,5 @@ function Player(props: {
         </p>
       )}
     </div>
-  );
-}
-
-function SubtitleList(props: {
-  subtitles: Subtitle[];
-  current: number;
-  language: string;
-  onPick: (subtitle: Subtitle) => void;
-}) {
-  const { subtitles, current, language, onPick } = props;
-  const list = useRef<HTMLOListElement>(null);
-
-  // Keeps the subtitle being spoken in view, without moving the rest of the page.
-  useEffect(() => {
-    const item = list.current?.children[current];
-    if (!(item instanceof HTMLElement) || !list.current) return;
-    const top = item.offsetTop - list.current.offsetTop;
-    list.current.scrollTo?.({ top: top - list.current.clientHeight / 3, behavior: "smooth" });
-  }, [current]);
-
-  if (subtitles.length === 0) {
-    return <p className={`p-6 ${card} ${quietText}`}>Subtitles will appear here one by one.</p>;
-  }
-  return (
-    <ol ref={list} className={`max-h-[70dvh] overflow-y-auto p-2 ${card}`}>
-      {subtitles.map((subtitle, i) => (
-        <li key={subtitle.start}>
-          <button
-            type="button"
-            onClick={() => onPick(subtitle)}
-            aria-current={i === current || undefined}
-            className="flex w-full cursor-pointer gap-4 rounded-xl p-3 text-left transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 aria-current:bg-indigo-50 dark:hover:bg-slate-800 dark:aria-current:bg-indigo-950"
-          >
-            <span className={`w-14 shrink-0 text-sm leading-7 tabular-nums ${quietText}`}>
-              {shortTime(subtitle.start)}
-            </span>
-            <span lang={language} dir="auto" className="grow leading-7">
-              {subtitle.text}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ol>
   );
 }

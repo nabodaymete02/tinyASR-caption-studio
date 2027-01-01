@@ -93,3 +93,42 @@ test("can try again when the server does not answer", async () => {
   fireEvent.click(button("Try again"));
   expect(await screen.findByText("TinyASR")).toBeTruthy();
 });
+
+test("corrects a subtitle with the on-screen keyboard", async () => {
+  const save = vi.spyOn(srt, "saveFile").mockReturnValue();
+  await start();
+  send({ type: "subtitle", start: 1, end: 2, text: "पहला" });
+  send({ type: "subtitle", start: 3, end: 4, text: "दूसर" });
+  await screen.findByText("दूसर");
+  fireEvent.click(button("Edit subtitle at 0:03"));
+  const line = screen.getByLabelText<HTMLTextAreaElement>("Subtitle at 0:03");
+  expect(document.activeElement).toBe(line);
+
+  line.setSelectionRange(line.value.length, line.value.length);
+  fireEvent.click(button("ा"));
+  fireEvent.click(button("Space"));
+  fireEvent.click(button("ABC"));
+  fireEvent.click(button("Shift"));
+  fireEvent.click(button("O"));
+  fireEvent.click(button("k"));
+  fireEvent.click(button("k"));
+  fireEvent.click(button("Delete"));
+  expect(line.value).toBe("दूसरा Ok");
+
+  // A subtitle that arrives later does not undo the correction.
+  send({ type: "subtitle", start: 5, end: 6, text: "तीसरा" });
+  await screen.findByLabelText("Subtitle at 0:05");
+  send({ type: "done" });
+  await screen.findByText("Your subtitles are ready");
+  fireEvent.click(button("Done"));
+  // In the list and on the video.
+  expect(screen.getAllByText("दूसरा Ok")).toHaveLength(2);
+
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(button("New video"));
+  expect(ask).toHaveBeenCalledTimes(1);
+  fireEvent.click(button("Save SRT"));
+  expect(save).toHaveBeenCalledWith("my lecture.srt", expect.stringContaining("दूसरा Ok"));
+  fireEvent.click(button("New video"));
+  expect(ask).toHaveBeenCalledTimes(1);
+});

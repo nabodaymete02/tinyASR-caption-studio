@@ -12,12 +12,13 @@ Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, T
 
 - [x] Upload a video or audio file, choose its language, and get subtitles one by one as they are made
 - [x] Play the video with the subtitles on it
+- [x] Correct the words, with an on-screen keyboard for each language
 - [x] Copy the text, or save an SRT file
 - [x] Automatic tests, on your computer and on GitHub
 
 **Coming next**
 
-- [ ] Edit the words and timings beside the video
+- [ ] Change the timings of the subtitles
 - [ ] Put the website online
 
 There is no database. Each video is deleted from the server as soon as its subtitles are ready.
